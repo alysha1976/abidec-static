@@ -1,0 +1,9 @@
+[package]
+name = "abidec-static"
+version = "0.1.0"
+edition = "2021"
+authors = ["Noah Foster"]
+description = "Decode static ABI return data into typed values"
+license = "MIT"
+
+[dependencies]
