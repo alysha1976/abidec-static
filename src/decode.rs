@@ -177,3 +177,73 @@ pub fn hex(bytes: &[u8]) -> String {
     }
     out
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn word_tail(tail: &[u8]) -> [u8; WORD] {
+        let mut word = [0u8; WORD];
+        word[WORD - tail.len()..].copy_from_slice(tail);
+        word
+    }
+
+    #[test]
+    fn parses_prefixed_and_bare_hex() {
+        let body = "11".repeat(WORD);
+        assert_eq!(parse_words(&body).unwrap().len(), 1);
+        assert_eq!(parse_words(&format!("0x{body}")).unwrap().len(), 1);
+    }
+
+    #[test]
+    fn rejects_odd_and_unaligned_hex() {
+        assert_eq!(parse_words("0xabc"), Err(DecodeError::OddHex));
+        assert_eq!(parse_words("0xabcd"), Err(DecodeError::UnalignedData { len: 2 }));
+    }
+
+    #[test]
+    fn rejects_unknown_hex_digits() {
+        let payload = format!("0x{}", "zz".repeat(WORD));
+        assert_eq!(parse_words(&payload), Err(DecodeError::InvalidHex('z')));
+    }
+
+    #[test]
+    fn decodes_uint_and_rejects_dirty_padding() {
+        let word = word_tail(&[0x1f]);
+        assert_eq!(decode_word(TypeSpec::Uint(256), &word).unwrap(), "31");
+        let dirty = word_tail(&[0x01, 0x00]);
+        assert_eq!(decode_word(TypeSpec::Uint(8), &dirty), Err(DecodeError::NonCanonical("uint")));
+    }
+
+    #[test]
+    fn decodes_negative_ints() {
+        let minus_one = [0xffu8; WORD];
+        assert_eq!(decode_word(TypeSpec::Int(256), &minus_one).unwrap(), "-1");
+        let mut word = [0xffu8; WORD];
+        word[31] = 0xfe;
+        assert_eq!(decode_word(TypeSpec::Int(8), &word).unwrap(), "-2");
+    }
+
+    #[test]
+    fn decodes_addresses_and_bools() {
+        let address = word_tail(&[0x11; 20]);
+        let expected = format!("0x{}", "11".repeat(20));
+        assert_eq!(decode_word(TypeSpec::Address, &address).unwrap(), expected);
+        assert_eq!(decode_word(TypeSpec::Bool, &word_tail(&[1])).unwrap(), "true");
+        assert_eq!(decode_word(TypeSpec::Bool, &word_tail(&[2])), Err(DecodeError::InvalidBool(2)));
+    }
+
+    #[test]
+    fn converts_words_to_decimal() {
+        assert_eq!(to_decimal(&[0u8; WORD]), "0");
+        assert_eq!(to_decimal(&word_tail(&[0x01, 0x00])), "256");
+        assert_eq!(to_decimal(&word_tail(&[0xff])), "255");
+    }
+
+    #[test]
+    fn reports_word_count_mismatch() {
+        let words = parse_words(&"00".repeat(WORD)).unwrap();
+        let result = decode_words(&[TypeSpec::Uint(256), TypeSpec::Bool], &words);
+        assert_eq!(result, Err(DecodeError::WordCount { expected: 2, actual: 1 }));
+    }
+}
