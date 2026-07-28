@@ -13,7 +13,9 @@ uint256 31
 address 0x1111111111111111111111111111111111111111
 ```
 
-Supported types are `uintN`, `intN`, `address`, `bool` and `bytes32`. Payloads
-must be 32-byte aligned and canonically encoded; dirty padding is rejected.
+Supported types are `uintN`, `intN`, `address`, `bool` and `bytes32`, where `N`
+is a multiple of 8 up to 256; a bare `uint` or `int` means 256 bits. Payloads
+must be 32-byte aligned and canonically encoded, so dirty padding and bool words
+other than 0 or 1 are rejected.
 
 Run the inline unit tests with `cargo test`.
