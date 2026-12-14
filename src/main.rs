@@ -45,8 +45,14 @@ fn parse_type_list(raw: &str) -> Result<Vec<TypeSpec>, Failure> {
 }
 
 fn run(args: &[String]) -> Result<Vec<String>, Failure> {
-    if args.len() == 1 && matches!(args[0].as_str(), "-h" | "--help") {
-        return Ok(vec![USAGE.to_string()]);
+    if args.len() == 1 {
+        match args[0].as_str() {
+            "-h" | "--help" => return Ok(vec![USAGE.to_string()]),
+            "-V" | "--version" => {
+                return Ok(vec![format!("abidec {}", env!("CARGO_PKG_VERSION"))]);
+            }
+            _ => {}
+        }
     }
     if args.len() != 2 {
         return Err(Failure::Usage(format!(
@@ -84,6 +90,12 @@ mod tests {
         let lines = run(&["--help".to_string()]).expect("help runs");
         assert_eq!(lines.len(), 1);
         assert!(lines[0].starts_with("usage:"));
+    }
+
+    #[test]
+    fn version_prints_crate_version() {
+        let lines = run(&["--version".to_string()]).expect("version runs");
+        assert_eq!(lines, vec![format!("abidec {}", env!("CARGO_PKG_VERSION"))]);
     }
 
     #[test]
